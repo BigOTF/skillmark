@@ -16,7 +16,7 @@ export default function AcceptInvitePage() {
     >
       <form action={formAction} className="space-y-4">
         <div>
-          <label htmlFor="fullName" className="block text-sm font-medium text-slate-700 mb-1.5">
+          <label htmlFor="fullName" className="block text-base font-medium text-slate-700 mb-1.5">
             Full name
           </label>
           <input
@@ -24,11 +24,11 @@ export default function AcceptInvitePage() {
             name="fullName"
             type="text"
             required
-            className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-900 outline-none focus:ring-[0.5px] focus:ring-slate-900 focus:border-slate-900"
+            className="w-full rounded-md border border-slate-300 px-3 py-2 font-medium text-sm text-slate-900 outline-none focus:ring-[0.5px] focus:ring-slate-900 focus:border-slate-900"
           />
         </div>
         <div>
-          <label htmlFor="password" className="block text-sm font-medium text-slate-700 mb-1.5">
+          <label htmlFor="password" className="block text-base font-medium text-slate-700 mb-1.5">
             Password
           </label>
           <input
@@ -37,9 +37,9 @@ export default function AcceptInvitePage() {
             type="password"
             required
             minLength={8}
-            className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-900 outline-none focus:ring-[0.5px] focus:ring-slate-900 focus:border-slate-900"
+            className="w-full rounded-md border border-slate-300 px-3 py-2 font-medium text-sm text-slate-900 outline-none focus:ring-[0.5px] focus:ring-slate-900 focus:border-slate-900"
           />
-          <p className="text-xs text-slate-400 mt-1.5">At least 8 characters.</p>
+          <p className="text-xs text-slate-400 mt-1.5 italic">At least 8 characters.</p>
         </div>
 
         {state?.error && (
@@ -51,7 +51,7 @@ export default function AcceptInvitePage() {
         <button
           type="submit"
           disabled={pending}
-          className="w-full inline-flex items-center justify-center gap-2 rounded-md bg-slate-900 text-white px-4 py-3.5 text-base font-medium hover:bg-slate-800 disabled:opacity-60 transition-colors"
+          className="w-full inline-flex items-center justify-center gap-2 rounded-md bg-slate-900 text-white px-4 py-3 text-base font-medium hover:bg-slate-800 disabled:opacity-60 transition-colors"
         >
           {pending ? "Setting up…" : "Continue"}
           {!pending && <Icon icon="lucide:arrow-right" width={15} />}

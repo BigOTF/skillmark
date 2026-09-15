@@ -14,8 +14,8 @@ export default async function PlatformAdminLayout({
 
   return (
     <div className="min-h-screen bg-slate-50">
-      <header className="border-b border-slate-200 bg-white px-4 sm:px-6 py-4 flex items-center justify-between">
-        <span className="text-sm font-semibold text-slate-900">Platform Admin</span>
+      <header className="border-b border-slate-200 bg-white md:px-10 md:py-6 px-6 py-4 flex items-center justify-between">
+        <span className="text-xl font-semibold text-slate-900">Platform Admin</span>
         <span className="text-sm text-slate-500">{user.email}</span>
       </header>
       <main>{children}</main>
