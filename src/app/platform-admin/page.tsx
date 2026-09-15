@@ -45,11 +45,12 @@ export default async function PlatformAdminHome() {
 
       {/* Tenant list */}
       <div className="bg-white border border-slate-200 rounded-lg overflow-hidden">
-        <div className="hidden sm:grid grid-cols-[2fr_1fr_1fr_1fr_auto] gap-4 px-5 py-3 bg-slate-50 border-b border-slate-200 text-xs font-medium text-slate-500 uppercase tracking-wide">
+        <div className="hidden sm:grid grid-cols-[2.2fr_1fr_1fr_1fr_1fr_160px] gap-4 px-5 py-3 bg-slate-50 border-b border-slate-200 text-sm font-medium text-slate-500 uppercase tracking-wide">
           <span>Organization</span>
           <span>Plan</span>
           <span>Seats</span>
           <span>Status</span>
+          <span>Created</span>
           <span></span>
         </div>
 
@@ -64,23 +65,34 @@ export default async function PlatformAdminHome() {
           {tenants?.map((t) => (
             <div
               key={t.id}
-              className="flex flex-col gap-2 sm:grid sm:grid-cols-[2fr_1fr_1fr_1fr_auto] sm:items-center px-5 py-4"
+              className="flex flex-col gap-2 sm:grid sm:grid-cols-[2.2fr_1fr_1fr_1fr_1fr_160px] sm:items-center px-5 py-4 hover:bg-slate-50/70 transition-colors"
             >
-              <div>
-                <p className="text-sm font-medium text-slate-900">{t.name}</p>
-                <p className="text-xs text-slate-400 sm:hidden">
-                  {t.subscription_plan} · {t.seat_limit} seats
-                </p>
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="shrink-0 h-10 w-10 rounded-full bg-slate-900 text-white text-sm font-medium flex items-center justify-center">
+                  {getInitials(t.name)}
+                </div>
+                <div className="min-w-0">
+                  <p className="text-sm font-medium text-slate-900 truncate">
+                    {t.name}
+                  </p>
+                  <p className="text-xs text-slate-400 sm:hidden">
+                    {t.subscription_plan} · {t.seat_limit} seats
+                  </p>
+                </div>
               </div>
               <span className="hidden sm:block text-sm text-slate-600 capitalize">
                 {t.subscription_plan}
               </span>
-              <span className="hidden sm:block text-sm text-slate-600">
+              <span className="hidden sm:flex items-center gap-1.5 text-sm text-slate-600">
+                <Icon icon="lucide:users" width={14} className="text-slate-400" />
                 {t.seat_limit}
               </span>
               <div>
                 <StatusPill status={t.status} />
               </div>
+              <span className="hidden sm:block text-sm text-slate-500 italic">
+                {formatDate(t.created_at)}
+              </span>
               <TenantStatusActions tenantId={t.id} status={t.status} />
             </div>
           ))}
@@ -88,6 +100,23 @@ export default async function PlatformAdminHome() {
       </div>
     </div>
   );
+}
+
+function getInitials(name: string) {
+  return name
+    .split(" ")
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((word) => word[0]?.toUpperCase())
+    .join("");
+}
+
+function formatDate(dateString: string) {
+  return new Date(dateString).toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  });
 }
 
 function StatCard({
@@ -110,17 +139,18 @@ function StatCard({
 }
 
 function StatusPill({ status }: { status: string }) {
-  const styles: Record<string, string> = {
-    active: "bg-emerald-100 text-emerald-700",
-    suspended: "bg-amber-100 text-amber-700",
-    archived: "bg-slate-100 text-slate-500",
+  const styles: Record<string, { pill: string; dot: string }> = {
+    active: { pill: "bg-emerald-50 text-emerald-700", dot: "bg-emerald-500" },
+    suspended: { pill: "bg-amber-50 text-amber-700", dot: "bg-amber-500" },
+    archived: { pill: "bg-slate-100 text-slate-500", dot: "bg-slate-400" },
   };
+  const style = styles[status] ?? { pill: "bg-slate-100 text-slate-600", dot: "bg-slate-400" };
+
   return (
     <span
-      className={`inline-block text-xs font-medium px-2.5 py-1 rounded-full capitalize ${
-        styles[status] ?? "bg-slate-100 text-slate-600"
-      }`}
+      className={`inline-flex items-center gap-1.5 text-xs font-medium px-3 py-1.5 rounded-full capitalize ${style.pill}`}
     >
+      <span className={`h-1.5 w-1.5 rounded-full ${style.dot}`} />
       {status}
     </span>
   );
