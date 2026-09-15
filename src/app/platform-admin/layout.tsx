@@ -1,0 +1,24 @@
+import { getAppUser } from "@/lib/auth/get-app-user";
+import { canAccessPath, defaultPathForRole } from "@/lib/auth/rbac";
+import { redirect } from "next/navigation";
+
+export default async function PlatformAdminLayout({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
+  const user = await getAppUser();
+
+  if (!user) redirect("/login");
+  if (!canAccessPath(user.role, "/platform-admin")) redirect(defaultPathForRole(user.role));
+
+  return (
+    <div className="min-h-screen bg-slate-50">
+      <header className="border-b border-slate-200 bg-white px-4 sm:px-6 py-4 flex items-center justify-between">
+        <span className="text-sm font-semibold text-slate-900">Platform Admin</span>
+        <span className="text-sm text-slate-500">{user.email}</span>
+      </header>
+      <main>{children}</main>
+    </div>
+  );
+}
