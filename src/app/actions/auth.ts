@@ -1,79 +1,69 @@
 "use server";
 
-import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { defaultPathForRole } from "@/lib/auth/rbac";
-import { getAppUser } from "@/lib/auth/get-app-user";
+import { redirect } from "next/navigation";
 
-type ActionState = { error: string } | null;
-
-export async function signIn(
-  _prevState: ActionState,
-  formData: FormData
-): Promise<ActionState> {
-  const email = formData.get("email") as string;
-  const password = formData.get("password") as string;
-
-  if (!email || !password) {
-    return { error: "Email and password are required." };
-  }
+export async function signIn(_prevState: unknown, formData: FormData) {
+  const email = String(formData.get("email") ?? "");
+  const password = String(formData.get("password") ?? "");
 
   const supabase = await createClient();
+  const { data, error } = await supabase.auth.signInWithPassword({ email, password });
 
-  const { error } = await supabase.auth.signInWithPassword({ email, password });
-
-  if (error) {
-    return { error: "Invalid email or password." };
+  if (error || !data.user) {
+    return { error: "Incorrect email or password." };
   }
 
-  const appUser = await getAppUser();
+  const { data: profile } = await supabase
+    .from("users")
+    .select("role")
+    .eq("id", data.user.id)
+    .single();
 
-  if (!appUser) {
-    return { error: "Could not load your account. Contact support." };
+  if (!profile) {
+    return { error: "Your account isn't fully set up yet. Contact your admin." };
   }
 
-  redirect(defaultPathForRole(appUser.role));
+  redirect(defaultPathForRole(profile.role));
 }
 
-export async function completeInviteSetup(
-  _prevState: ActionState,
-  formData: FormData
-): Promise<ActionState> {
-  const fullName = formData.get("fullName") as string;
-  const password = formData.get("password") as string;
+// By the time this runs, /auth/confirm has already exchanged the invite
+// token for a real session and written it to cookies — so getUser() here
+// just works, no client-side session handling needed.
+export async function completeInviteSetup(_prevState: unknown, formData: FormData) {
+  const password = String(formData.get("password") ?? "");
+  const fullName = String(formData.get("fullName") ?? "");
 
-  if (!fullName || !password) {
-    return { error: "Name and password are required." };
-  }
   if (password.length < 8) {
     return { error: "Password must be at least 8 characters." };
   }
 
   const supabase = await createClient();
 
-  const { error: authError } = await supabase.auth.updateUser({
-    password,
-    data: { full_name: fullName },
-  });
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
 
-  if (authError) {
-    return { error: "Could not set up your account. Try the invite link again." };
+  if (!user) {
+    return { error: "This invite link has expired. Ask your admin to resend it." };
   }
 
-  const appUser = await getAppUser();
-
-  if (!appUser) {
-    return { error: "Account setup failed. Contact support." };
+  const { error: pwError } = await supabase.auth.updateUser({ password });
+  if (pwError) {
+    return { error: pwError.message };
   }
 
-  const { error: updateError } = await supabase
+  const { data: profile, error: profileError } = await supabase
     .from("users")
     .update({ full_name: fullName, status: "active" })
-    .eq("id", appUser.id);
+    .eq("id", user.id)
+    .select("role")
+    .single();
 
-  if (updateError) {
-    return { error: "Account setup failed. Contact support." };
+  if (profileError || !profile) {
+    return { error: "Couldn't finish setting up your account. Try again." };
   }
 
-  redirect(defaultPathForRole(appUser.role));
+  redirect(defaultPathForRole(profile.role));
 }
