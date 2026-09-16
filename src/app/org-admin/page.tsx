@@ -33,27 +33,27 @@ export default async function OrgAdminHome() {
           <h1 className="text-2xl font-semibold text-slate-900">{tenant.name}</h1>
           <p className="text-base text-slate-500 mt-1">Team members and setup.</p>
         </div>
-       <div className="flex items-center gap-3">
-  <Link
-    href="/org-admin/campaigns"
-    className="inline-flex items-center justify-center gap-2 rounded-md border border-slate-300 px-4 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50 transition-colors"
-  >
-    <Icon icon="lucide:clipboard-list" width={16} />
-    View campaigns
-  </Link>
+        <div className="flex items-center gap-3">
+          <Link
+            href="/org-admin/campaigns"
+            className="inline-flex items-center justify-center gap-2 rounded-md border border-slate-300 px-4 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50 transition-colors"
+          >
+            <Icon icon="lucide:clipboard-list" width={16} />
+            View campaigns
+          </Link>
 
-  <Link
-    href="/org-admin/onboarding/invite"
-    className="inline-flex items-center justify-center gap-2 rounded-md bg-slate-900 text-white px-4 py-2.5 text-sm font-medium hover:bg-slate-800 transition-colors"
-  >
-    <Icon icon="lucide:user-plus" width={16} />
-    Invite someone
-  </Link>
-</div>
+          <Link
+            href="/org-admin/onboarding/invite"
+            className="inline-flex items-center justify-center gap-2 rounded-md bg-slate-900 text-white px-4 py-2.5 text-sm font-medium hover:bg-slate-800 transition-colors"
+          >
+            <Icon icon="lucide:user-plus" width={16} />
+            Invite someone
+          </Link>
+        </div>
       </div>
 
       <div className="bg-white border border-slate-200 rounded-lg overflow-hidden">
-        <div className="hidden sm:grid grid-cols-[2fr_1fr_1fr] gap-4 px-5 py-3 bg-slate-50 border-b border-slate-200 text-xs font-medium text-slate-500 uppercase tracking-wide">
+        <div className="hidden sm:grid grid-cols-[2fr_1fr_1fr] gap-4 px-5 py-3 bg-slate-50 border-b border-slate-200 text-sm font-medium text-slate-500 uppercase tracking-wide">
           <span>Person</span>
           <span>Role</span>
           <span>Status</span>
@@ -69,28 +69,56 @@ export default async function OrgAdminHome() {
           {members?.map((m) => (
             <div
               key={m.id}
-              className="flex flex-col gap-1 sm:grid sm:grid-cols-[2fr_1fr_1fr] sm:items-center px-5 py-4"
+              className="flex flex-col gap-2 sm:grid sm:grid-cols-[2fr_1fr_1fr] sm:items-center px-5 py-4 hover:bg-slate-50/70 transition-colors"
             >
-              <div>
-                <p className="text-sm font-medium text-slate-900">
-                  {m.full_name ?? m.email}
-                </p>
-                {m.full_name && <p className="text-xs text-slate-400">{m.email}</p>}
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="shrink-0 h-10 w-10 rounded-full bg-slate-900 text-white text-sm font-medium flex items-center justify-center">
+                  {getInitials(m.full_name ?? m.email)}
+                </div>
+                <div className="min-w-0">
+                  <p className="text-sm font-medium text-slate-900 truncate">
+                    {m.full_name ?? m.email}
+                  </p>
+                  {m.full_name && (
+                    <p className="text-xs text-slate-400 truncate">{m.email}</p>
+                  )}
+                </div>
               </div>
               <span className="text-sm text-slate-600 capitalize">{m.role}</span>
-              <span
-                className={`inline-block w-fit text-xs font-medium px-2.5 py-1 rounded-full capitalize ${
-                  m.status === "active"
-                    ? "bg-emerald-100 text-emerald-700"
-                    : "bg-slate-100 text-slate-500"
-                }`}
-              >
-                {m.status}
-              </span>
+              <div>
+                <StatusPill status={m.status} />
+              </div>
             </div>
           ))}
         </div>
       </div>
     </div>
+  );
+}
+
+function getInitials(name: string) {
+  return name
+    .split(" ")
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((word) => word[0]?.toUpperCase())
+    .join("");
+}
+
+function StatusPill({ status }: { status: string }) {
+  const styles: Record<string, { pill: string; dot: string }> = {
+    active: { pill: "bg-emerald-50 text-emerald-700", dot: "bg-emerald-500" },
+    invited: { pill: "bg-amber-50 text-amber-700", dot: "bg-amber-500" },
+    deactivated: { pill: "bg-slate-100 text-slate-500", dot: "bg-slate-400" },
+  };
+  const style = styles[status] ?? { pill: "bg-slate-100 text-slate-600", dot: "bg-slate-400" };
+
+  return (
+    <span
+      className={`inline-flex items-center gap-1.5 w-fit text-xs font-medium px-3 py-1.5 rounded-full capitalize ${style.pill}`}
+    >
+      <span className={`h-1.5 w-1.5 rounded-full ${style.dot}`} />
+      {status}
+    </span>
   );
 }
