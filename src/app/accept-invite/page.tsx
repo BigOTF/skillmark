@@ -1,12 +1,13 @@
 "use client";
 
+import { Suspense } from "react";
 import { useActionState } from "react";
 import { useSearchParams } from "next/navigation";
 import { completeInviteSetup } from "@/app/actions/auth";
 import { AuthLayout } from "@/components/auth/auth-layout";
 import { Icon } from "@iconify/react";
 
-export default function AcceptInvitePage() {
+function AcceptInviteForm() {
   const [state, formAction, pending] = useActionState(completeInviteSetup, null);
   const searchParams = useSearchParams();
   const linkError = searchParams.get("error") === "invalid_link";
@@ -74,5 +75,13 @@ export default function AcceptInvitePage() {
         </button>
       </form>
     </AuthLayout>
+  );
+}
+
+export default function AcceptInvitePage() {
+  return (
+    <Suspense fallback={null}>
+      <AcceptInviteForm />
+    </Suspense>
   );
 }
