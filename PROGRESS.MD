@@ -268,3 +268,70 @@ dashboard's team table if you need it).
   pending or when results are ready — someone has to just check the page.
 - `assignManager()` exists as an action but has no UI hook yet — flag if
   you want that built as a quick follow-up.
+
+
+# Phase 5 — Role profiles, gap analysis, framework authoring
+
+No new RLS migration needed this time — `role_profiles`,
+`role_profile_skills`, `skills`, and `skill_categories` already had
+working policies from Phase 1 that cover these actions.
+
+## Files → where they go
+```
+app/actions/role-profiles.ts                    -> app/actions/
+app/org-admin/role-profiles/page.tsx            -> app/org-admin/role-profiles/
+app/org-admin/role-profiles/new/page.tsx        -> app/org-admin/role-profiles/new/
+app/org-admin/role-profiles/new/form.tsx        -> same folder as above
+app/org-admin/gap-analysis/page.tsx             -> app/org-admin/gap-analysis/
+app/org-admin/gap-analysis/selector.tsx         -> same folder as above
+app/actions/framework.ts                        -> app/actions/
+app/platform-admin/framework/page.tsx           -> app/platform-admin/framework/
+app/platform-admin/framework/form.tsx           -> same folder as above
+```
+
+## What this covers
+- UC-04, OA-05: role profile builder — pick adopted skills, set a target
+  level (1–7) for each, publish.
+- OA-09: gap analysis — pick a role profile, see every staff/manager's
+  latest assessed level vs. that profile's target, per skill, with a
+  "meets target" / "N levels behind" indicator.
+- PA-03 (minimal): platform admin can add new skills to the canonical
+  framework, with an optional category (creates the category if it
+  doesn't exist yet).
+
+## Known gaps, worth knowing about
+- **A skill added via the new platform-admin screen doesn't automatically
+  reach any tenant.** There's no UI yet for an org admin to browse/adopt a
+  skill added *after* their initial onboarding — the skill library screen
+  from Phase 2 only toggles skills that were already seeded into
+  `tenant_skills` during industry template selection. If you add a new
+  skill and want to actually test it in a role profile or campaign, you'll
+  need to manually insert a `tenant_skills` row for it via Table Editor
+  for now.
+- Gap analysis has no "team" or org-wide summary rollup — it's a flat
+  per-person, per-skill table for one role profile at a time. Good enough
+  to demonstrate OA-09's core idea, not a polished dashboard.
+- No level ladder editing UI (adding `skill_levels`/`indicators`/
+  `evidence_prompts` for a new skill) — a skill added here has no per-level
+  descriptions or evidence prompts, so it can't actually be self-assessed
+  against yet without a manual SQL insert, same as the two under-seeded
+  skills from `seed.sql`.
+
+## Test it
+1. As org admin, go to `/org-admin/role-profiles/new`. Create a profile
+   using Software Engineering (since it's the only skill with a full
+   level ladder), set a target level, publish.
+2. Go to `/org-admin/gap-analysis`, select that profile.
+3. If you already have a scored assessment from Phase 3/4 testing for
+   Software Engineering, that person should show their real current level
+   vs. the target, with a correct gap indicator. Anyone without an
+   assessed level should show "Not assessed."
+4. As platform admin, go to `/platform-admin/framework`. Add a test skill,
+   confirm it appears in the list below the form.
+
+
+Thoughts
+after addin a skill it doesn't appear in the role profiles or anywhere else
+what happens when the plaform admin suspends or archive a tenate
+org admin cant delete team members
+are we done with everything according to the task scope given

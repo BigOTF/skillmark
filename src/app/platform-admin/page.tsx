@@ -90,7 +90,7 @@ export default async function PlatformAdminHome() {
               <div>
                 <StatusPill status={t.status} />
               </div>
-              <span className="hidden sm:block text-sm text-slate-500 italic">
+              <span className="hidden sm:block text-sm text-slate-500">
                 {formatDate(t.created_at)}
               </span>
               <TenantStatusActions tenantId={t.id} status={t.status} />
@@ -150,7 +150,6 @@ function StatusPill({ status }: { status: string }) {
     <span
       className={`inline-flex items-center gap-1.5 text-xs font-medium px-3 py-1.5 rounded-full capitalize ${style.pill}`}
     >
-      <span className={`h-1.5 w-1.5 rounded-full ${style.dot}`} />
       {status}
     </span>
   );

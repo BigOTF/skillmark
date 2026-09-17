@@ -58,13 +58,10 @@ export default async function CampaignsPage() {
               className="flex flex-col gap-2 sm:grid sm:grid-cols-[2fr_1fr_1fr_1fr_1fr] sm:items-center px-5 py-4 hover:bg-slate-50/70 transition-colors"
             >
               <div className="flex items-center gap-3 min-w-0">
-                <div className="shrink-0 h-10 w-10 rounded-full bg-slate-900 text-white text-sm font-medium flex items-center justify-center">
-                  {getInitials(c.name)}
-                </div>
                 <div className="min-w-0">
                   <p className="text-sm font-medium text-slate-900 truncate">{c.name}</p>
                   {c.deadline && (
-                    <p className="text-xs text-slate-400 italic">Due {c.deadline}</p>
+                    <p className="text-xs text-slate-400">Due {c.deadline}</p>
                   )}
                 </div>
               </div>
@@ -90,15 +87,6 @@ export default async function CampaignsPage() {
   );
 }
 
-function getInitials(name: string) {
-  return name
-    .split(" ")
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((word) => word[0]?.toUpperCase())
-    .join("");
-}
-
 function StatusPill({ status }: { status: string }) {
   const styles: Record<string, { pill: string; dot: string }> = {
     draft: { pill: "bg-slate-100 text-slate-500", dot: "bg-slate-400" },
@@ -111,7 +99,6 @@ function StatusPill({ status }: { status: string }) {
     <span
       className={`inline-flex items-center gap-1.5 w-fit text-xs font-medium px-3 py-1.5 rounded-full capitalize ${style.pill}`}
     >
-      <span className={`h-1.5 w-1.5 rounded-full ${style.dot}`} />
       {status}
     </span>
   );
