@@ -389,3 +389,24 @@ could still be used to call Supabase directly if someone had the anon key
 and knew how. A fully robust version would also call Supabase's admin
 "ban user" API. Flagging this honestly rather than leaving it implied as
 solved — reasonable to accept for a v1/deadline scope, worth knowing about.
+
+
+Good use of remaining time — these three are genuinely fast wins. To build them accurately (not guessing at your actual queries/patterns), I need to see:
+
+For the staff gap view (SM-03):
+
+app/org-admin/gap-analysis/page.tsx — so I can reuse its actual gap-comparison query/logic exactly, scoped down to one user
+app/org-admin/gap-analysis/selector.tsx — to see how role profile selection works (does staff need to pick a role profile too, or should it auto-pick their assigned one if any exists?)
+lib/auth/get-app-user.ts — to confirm what fields appUser actually has (need tenantId, id at minimum)
+
+For org settings (OA-01):
+4. Your current app/org-admin/layout.tsx — to match the nav/header pattern
+5. Confirm: does your tenants table have a logo_url column already, or does OA-01 logo support need a schema change too? (Check supabase/schema.sql for the tenants table definition)
+
+For campaign progress (OA-08):
+6. app/org-admin/campaigns/page.tsx — to see the current campaign list structure I'd be adding progress stats to
+7. app/actions/campaigns.ts — to understand how campaigns/participants are currently queried
+
+If pasting all of these is slow, the minimum I actually need to move fast is: gap-analysis/page.tsx, org-admin/campaigns/page.tsx, and confirmation on whether tenants.logo_url exists. I can reasonably infer the rest from patterns I've already seen in this conversation (your getAppUser() shape, your Tailwind conventions, your server-action style).
+
+Paste what you can grab quickly — I'll start with whichever file lands first so we're not blocked waiting.

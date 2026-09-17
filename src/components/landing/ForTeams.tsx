@@ -53,7 +53,7 @@ export function ForTeams() {
           </ol>
         </div>
 
-        <div className="rounded-xl border border-[var(--ink)]/10 p-7 bg-[var(--paper)]">
+        <div className="rounded-xl border border-(--ink)/10 p-7 bg-(--paper)">
           <p className="text-lg font-medium text-[var(--ink)]/50 mb-7">
             Every skill is one of two kinds
           </p>
