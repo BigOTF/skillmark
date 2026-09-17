@@ -28,6 +28,18 @@ export default async function NewCampaignPage() {
     .eq("tenant_id", appUser.tenantId)
     .in("role", ["staff", "manager"]);
 
+  const { data: roleProfiles } = await supabase
+    .from("role_profiles")
+    .select("id, name, role_profile_skills(skill_id)")
+    .eq("tenant_id", appUser.tenantId)
+    .eq("status", "published");
+
+  const profiles = (roleProfiles ?? []).map((rp) => ({
+    id: rp.id,
+    name: rp.name,
+    skillIds: (rp.role_profile_skills ?? []).map((s: { skill_id: string }) => s.skill_id),
+  }));
+
   return (
     <div className="max-w-2xl mx-auto px-4 sm:px-6 py-8">
       <Link
@@ -44,7 +56,9 @@ export default async function NewCampaignPage() {
         corroborate.
       </p>
 
-      <CampaignForm skills={skills} members={members ?? []} />
+      <CampaignForm skills={skills} members={members ?? []} profiles={profiles} />
     </div>
   );
 }
+
+

@@ -35,9 +35,18 @@ export default async function MyAssessmentsPage() {
   return (
     <div className="max-w-3xl mx-auto px-4 sm:px-6 py-8">
       <h1 className="text-2xl font-semibold text-slate-900 mb-1">My assessments</h1>
-      <p className="text-base text-slate-500 mb-8">
-        Rate yourself against each assigned skill and submit supporting evidence.
-      </p>
+      <div className="flex items-center justify-between mb-8">
+        <p className="text-base text-slate-500">
+          Rate yourself against each assigned skill and submit supporting evidence.
+        </p>
+        <Link
+          href="/staff/profile"
+          className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-600 hover:text-slate-900 shrink-0 ml-4"
+        >
+          <Icon icon="lucide:user-circle" width={16} />
+          My profile & gaps
+        </Link>
+      </div>
 
       <div className="bg-white border border-slate-200 rounded-lg overflow-hidden">
         <div className="hidden sm:grid grid-cols-[2fr_1fr_1fr_auto] gap-4 px-5 py-3 bg-slate-50 border-b border-slate-200 text-sm font-medium text-slate-500 uppercase tracking-wide">

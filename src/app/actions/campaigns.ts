@@ -19,6 +19,7 @@ export async function createCampaign(_prevState: unknown, formData: FormData) {
   const scope = String(formData.get("scope") ?? "org_wide") as "org_wide" | "individual";
   const deadline = String(formData.get("deadline") ?? "") || null;
   const requiresCorroboration = formData.get("requiresCorroboration") === "on";
+  const roleProfileId = String(formData.get("roleProfileId") ?? "") || null;
   const skillIds = formData.getAll("skillId").map(String);
   const explicitParticipantIds = formData.getAll("participantId").map(String);
 
@@ -27,7 +28,8 @@ export async function createCampaign(_prevState: unknown, formData: FormData) {
 
   const supabase = await createClient();
 
-  // 1. Create the campaign (UC-03, OA-07).
+  // 1. Create the campaign (UC-03, OA-07), remembering which role profile
+  // (if any) it was built from.
   const { data: campaign, error: campaignError } = await supabase
     .from("assessment_campaigns")
     .insert({
@@ -36,6 +38,7 @@ export async function createCampaign(_prevState: unknown, formData: FormData) {
       scope,
       requires_corroboration: requiresCorroboration,
       deadline,
+      role_profile_id: roleProfileId,
       status: "active",
       created_by: appUser.id,
     })
@@ -46,14 +49,12 @@ export async function createCampaign(_prevState: unknown, formData: FormData) {
     return { error: campaignError?.message ?? "Couldn't create the campaign." };
   }
 
-  // 2. Attach the selected skills.
   const { error: skillsError } = await supabase
     .from("campaign_skills")
     .insert(skillIds.map((skillId) => ({ campaign_id: campaign.id, skill_id: skillId })));
 
   if (skillsError) return { error: skillsError.message };
 
-  // 3. Work out who's actually in scope.
   let participantIds = explicitParticipantIds;
 
   if (scope === "org_wide") {
@@ -71,15 +72,12 @@ export async function createCampaign(_prevState: unknown, formData: FormData) {
     return { error: "No one is in scope for this campaign yet — invite team members first." };
   }
 
-  // 4. Record participants (UC-03 step 2 — "System notifies assigned staff").
   const { error: participantsError } = await supabase.from("campaign_participants").insert(
     participantIds.map((userId) => ({ campaign_id: campaign.id, user_id: userId }))
   );
 
   if (participantsError) return { error: participantsError.message };
 
-  // 5. Create the not_started assessment row for every person × skill pair —
-  // this is what shows up under "My assessments" in Phase 3.
   const assessmentRows = participantIds.flatMap((userId) =>
     skillIds.map((skillId) => ({
       campaign_id: campaign.id,

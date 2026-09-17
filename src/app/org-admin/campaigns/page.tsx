@@ -18,6 +18,24 @@ export default async function CampaignsPage() {
     .eq("tenant_id", appUser.tenantId)
     .order("created_at", { ascending: false });
 
+  // Progress: for every campaign, how many of its assessment rows are
+  // done (submitted or scored) vs. total assigned (OA-08).
+  const campaignIds = (campaigns ?? []).map((c) => c.id);
+  const { data: allAssessments } = campaignIds.length
+    ? await supabase
+        .from("assessments")
+        .select("campaign_id, status")
+        .in("campaign_id", campaignIds)
+    : { data: [] };
+
+  const progressByCampaign = new Map<string, { done: number; total: number }>();
+  (allAssessments ?? []).forEach((a) => {
+    const entry = progressByCampaign.get(a.campaign_id) ?? { done: 0, total: 0 };
+    entry.total += 1;
+    if (a.status === "submitted" || a.status === "scored") entry.done += 1;
+    progressByCampaign.set(a.campaign_id, entry);
+  });
+
   return (
     <div className="max-w-4xl mx-auto px-4 sm:px-6 py-8">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8">
@@ -37,11 +55,12 @@ export default async function CampaignsPage() {
       </div>
 
       <div className="bg-white border border-slate-200 rounded-lg overflow-hidden">
-        <div className="hidden sm:grid grid-cols-[2fr_1fr_1fr_1fr_1fr] gap-4 px-5 py-3 bg-slate-50 border-b border-slate-200 text-sm font-medium text-slate-500 uppercase tracking-wide">
+        <div className="hidden sm:grid grid-cols-[1.8fr_0.8fr_0.8fr_0.8fr_1.4fr_1fr] gap-4 px-5 py-3 bg-slate-50 border-b border-slate-200 text-sm font-medium text-slate-500 uppercase tracking-wide">
           <span>Campaign</span>
           <span>Scope</span>
           <span>Skills</span>
           <span>People</span>
+          <span>Progress</span>
           <span>Status</span>
         </div>
 
@@ -52,35 +71,47 @@ export default async function CampaignsPage() {
         )}
 
         <div className="divide-y divide-slate-100">
-          {campaigns?.map((c) => (
-            <div
-              key={c.id}
-              className="flex flex-col gap-2 sm:grid sm:grid-cols-[2fr_1fr_1fr_1fr_1fr] sm:items-center px-5 py-4 hover:bg-slate-50/70 transition-colors"
-            >
-              <div className="flex items-center gap-3 min-w-0">
+          {campaigns?.map((c) => {
+            const progress = progressByCampaign.get(c.id) ?? { done: 0, total: 0 };
+            const pct = progress.total ? Math.round((progress.done / progress.total) * 100) : 0;
+
+            return (
+              <div
+                key={c.id}
+                className="flex flex-col gap-2 sm:grid sm:grid-cols-[1.8fr_0.8fr_0.8fr_0.8fr_1.4fr_1fr] sm:items-center px-5 py-4 hover:bg-slate-50/70 transition-colors"
+              >
                 <div className="min-w-0">
                   <p className="text-sm font-medium text-slate-900 truncate">{c.name}</p>
-                  {c.deadline && (
-                    <p className="text-xs text-slate-400">Due {c.deadline}</p>
-                  )}
+                  {c.deadline && <p className="text-xs text-slate-400">Due {c.deadline}</p>}
+                </div>
+                <span className="text-sm text-slate-600 capitalize">
+                  {c.scope.replace("_", " ")}
+                </span>
+                <span className="flex items-center gap-1.5 text-sm text-slate-600">
+                  <Icon icon="lucide:layers" width={14} className="text-slate-400" />
+                  {c.campaign_skills?.[0]?.count ?? 0}
+                </span>
+                <span className="flex items-center gap-1.5 text-sm text-slate-600">
+                  <Icon icon="lucide:users" width={14} className="text-slate-400" />
+                  {c.campaign_participants?.[0]?.count ?? 0}
+                </span>
+                <div className="flex items-center gap-2">
+                  <div className="flex-1 h-1.5 rounded-full bg-slate-100 overflow-hidden max-w-[80px]">
+                    <div
+                      className="h-full bg-slate-900 rounded-full"
+                      style={{ width: `${pct}%` }}
+                    />
+                  </div>
+                  <span className="text-xs text-slate-500 shrink-0">
+                    {progress.done}/{progress.total}
+                  </span>
+                </div>
+                <div>
+                  <StatusPill status={c.status} />
                 </div>
               </div>
-              <span className="text-sm text-slate-600 capitalize">
-                {c.scope.replace("_", " ")}
-              </span>
-              <span className="flex items-center gap-1.5 text-sm text-slate-600">
-                <Icon icon="lucide:layers" width={14} className="text-slate-400" />
-                {c.campaign_skills?.[0]?.count ?? 0}
-              </span>
-              <span className="flex items-center gap-1.5 text-sm text-slate-600">
-                <Icon icon="lucide:users" width={14} className="text-slate-400" />
-                {c.campaign_participants?.[0]?.count ?? 0}
-              </span>
-              <div>
-                <StatusPill status={c.status} />
-              </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       </div>
     </div>

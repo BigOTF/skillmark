@@ -1,28 +1,36 @@
 "use client";
 
-import { useActionState, useRef, useState, useEffect } from "react";
+import { useActionState, useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { createCampaign } from "@/app/actions/campaigns";
 import { Icon } from "@iconify/react";
 
 type Skill = { id: string; name: string; type: string };
 type Member = { id: string; email: string; full_name: string | null; role: string };
+type Profile = { id: string; name: string; skillIds: string[] };
+type Option = { value: string; label: string };
 
-const SCOPE_OPTIONS = [
-  { value: "org_wide", label: "Everyone" },
-  { value: "individual", label: "Specific people" },
-] as const;
-
-function ScopeSelect({
+function AnimatedSelect({
+  name,
+  options,
   value,
   onChange,
+  label,
+  hint,
+  placeholder,
 }: {
-  value: "org_wide" | "individual";
-  onChange: (v: "org_wide" | "individual") => void;
+  name: string;
+  options: Option[];
+  value: string;
+  onChange: (v: string) => void;
+  label: string;
+  hint?: string;
+  placeholder?: string;
 }) {
   const [open, setOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
-  const selected = SCOPE_OPTIONS.find((o) => o.value === value)!;
+
+  const selected = options.find((o) => o.value === value);
 
   useEffect(() => {
     function handleClickOutside(e: MouseEvent) {
@@ -36,19 +44,21 @@ function ScopeSelect({
 
   return (
     <div ref={containerRef} className="relative">
-      <label htmlFor="scope-trigger" className="block text-base font-medium text-slate-700 mb-1.5">
-        Scope
+      <label htmlFor={`${name}-trigger`} className="block text-base font-medium text-slate-700 mb-1.5">
+        {label}
       </label>
 
-      <input type="hidden" name="scope" value={value} />
+      <input type="hidden" name={name} value={value} />
 
       <button
-        id="scope-trigger"
+        id={`${name}-trigger`}
         type="button"
         onClick={() => setOpen((o) => !o)}
         className="w-full flex items-center justify-between rounded-md border border-slate-300 px-3 py-2 font-medium text-sm text-slate-900 outline-none focus:ring-[0.5px] focus:ring-slate-900 focus:border-slate-900 bg-white"
       >
-        {selected.label}
+        <span className={selected ? "" : "text-slate-400"}>
+          {selected?.label ?? placeholder ?? "Select…"}
+        </span>
         <motion.span
           animate={{ rotate: open ? 180 : 0 }}
           transition={{ duration: 0.15 }}
@@ -65,9 +75,9 @@ function ScopeSelect({
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: -4, scale: 0.98 }}
             transition={{ duration: 0.15, ease: "easeOut" }}
-            className="absolute z-10 mt-1.5 w-full rounded-md border border-slate-200 bg-white shadow-lg overflow-hidden py-1"
+            className="absolute z-10 mt-1.5 w-full max-h-64 overflow-y-auto rounded-md border border-slate-200 bg-white shadow-lg py-1"
           >
-            {SCOPE_OPTIONS.map((option) => (
+            {options.map((option) => (
               <li key={option.value}>
                 <button
                   type="button"
@@ -93,22 +103,48 @@ function ScopeSelect({
           </motion.ul>
         )}
       </AnimatePresence>
+
+      {hint && <p className="text-xs text-slate-400 mt-1.5">{hint}</p>}
     </div>
   );
 }
 
-export function CampaignForm({ skills, members }: { skills: Skill[]; members: Member[] }) {
+export function CampaignForm({
+  skills,
+  members,
+  profiles,
+}: {
+  skills: Skill[];
+  members: Member[];
+  profiles: Profile[];
+}) {
   const [state, formAction, pending] = useActionState(createCampaign, null);
   const [scope, setScope] = useState<"org_wide" | "individual">("org_wide");
+  const [roleProfileId, setRoleProfileId] = useState<string>("");
+  const [checkedSkills, setCheckedSkills] = useState<Set<string>>(new Set());
+
+  function handleProfileChange(id: string) {
+    setRoleProfileId(id);
+    const profile = profiles.find((p) => p.id === id);
+    if (profile) {
+      // Auto-check the profile's skills — additive, doesn't clear anything
+      // already manually checked.
+      setCheckedSkills((prev) => new Set([...prev, ...profile.skillIds]));
+    }
+  }
+
+  function toggleSkill(skillId: string) {
+    setCheckedSkills((prev) => {
+      const next = new Set(prev);
+      next.has(skillId) ? next.delete(skillId) : next.add(skillId);
+      return next;
+    });
+  }
 
   return (
-    <motion.form
-      action={formAction}
-      initial={{ opacity: 0, y: 8 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.25 }}
-      className="bg-white border border-slate-200 rounded-lg p-6 space-y-6"
-    >
+    <form action={formAction} className="bg-white border border-slate-200 rounded-lg p-6 space-y-6">
+      <input type="hidden" name="roleProfileId" value={roleProfileId} />
+
       <div>
         <label htmlFor="name" className="block text-base font-medium text-slate-700 mb-1.5">
           Campaign name
@@ -122,8 +158,29 @@ export function CampaignForm({ skills, members }: { skills: Skill[]; members: Me
         />
       </div>
 
+      {profiles.length > 0 && (
+        <AnimatedSelect
+          name="profile"
+          label="Use a role profile (optional)"
+          value={roleProfileId}
+          onChange={handleProfileChange}
+          placeholder="Pick skills manually instead"
+          hint="Auto-checks that role's skills below — you can still adjust them."
+          options={profiles.map((p) => ({ value: p.id, label: p.name }))}
+        />
+      )}
+
       <div className="grid grid-cols-2 gap-4">
-        <ScopeSelect value={scope} onChange={setScope} />
+        <AnimatedSelect
+          name="scope"
+          label="Scope"
+          value={scope}
+          onChange={(v) => setScope(v as "org_wide" | "individual")}
+          options={[
+            { value: "org_wide", label: "Everyone" },
+            { value: "individual", label: "Specific people" },
+          ]}
+        />
         <div>
           <label htmlFor="deadline" className="block text-base font-medium text-slate-700 mb-1.5">
             Deadline
@@ -147,18 +204,22 @@ export function CampaignForm({ skills, members }: { skills: Skill[]; members: Me
           Skills to assess
         </h2>
         <div className="border border-slate-200 rounded-lg divide-y divide-slate-100">
-          {skills.map((s, i) => (
-            <motion.label
+          {skills.map((s) => (
+            <label
               key={s.id}
-              initial={{ opacity: 0, x: -6 }}
-              animate={{ opacity: 1, x: 0 }}
-              transition={{ duration: 0.2, delay: i * 0.03 }}
               className="flex items-center gap-3 px-4 py-2.5 cursor-pointer hover:bg-slate-50"
             >
-              <input type="checkbox" name="skillId" value={s.id} className="rounded" />
+              <input
+                type="checkbox"
+                name="skillId"
+                value={s.id}
+                checked={checkedSkills.has(s.id)}
+                onChange={() => toggleSkill(s.id)}
+                className="rounded"
+              />
               <span className="text-sm text-slate-900">{s.name}</span>
               <span className="text-xs text-slate-400 ml-auto capitalize">{s.type}</span>
-            </motion.label>
+            </label>
           ))}
           {!skills.length && (
             <p className="px-4 py-6 text-sm text-slate-500 text-center">
@@ -172,28 +233,24 @@ export function CampaignForm({ skills, members }: { skills: Skill[]; members: Me
         {scope === "individual" && (
           <motion.div
             key="participants"
-            initial={{ opacity: 0, height: 0 }}
-            animate={{ opacity: 1, height: "auto" }}
-            exit={{ opacity: 0, height: 0 }}
+            initial={{ opacity: 0, y: -6 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -6 }}
             transition={{ duration: 0.2, ease: "easeInOut" }}
-            className="overflow-hidden"
           >
             <h2 className="text-xs font-medium text-slate-400 uppercase tracking-wide mb-2">
               Who&apos;s included
             </h2>
             <div className="border border-slate-200 rounded-lg divide-y divide-slate-100">
-              {members.map((m, i) => (
-                <motion.label
+              {members.map((m) => (
+                <label
                   key={m.id}
-                  initial={{ opacity: 0, x: -6 }}
-                  animate={{ opacity: 1, x: 0 }}
-                  transition={{ duration: 0.2, delay: i * 0.03 }}
                   className="flex items-center gap-3 px-4 py-2.5 cursor-pointer hover:bg-slate-50"
                 >
                   <input type="checkbox" name="participantId" value={m.id} className="rounded" />
                   <span className="text-sm text-slate-900">{m.full_name ?? m.email}</span>
                   <span className="text-xs text-slate-400 ml-auto capitalize">{m.role}</span>
-                </motion.label>
+                </label>
               ))}
               {!members.length && (
                 <p className="px-4 py-6 text-sm text-slate-500 text-center">
@@ -206,13 +263,9 @@ export function CampaignForm({ skills, members }: { skills: Skill[]; members: Me
       </AnimatePresence>
 
       {state?.error && (
-        <motion.div
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          className="rounded-md bg-red-50 border border-red-100 px-3 py-2"
-        >
+        <div className="rounded-md bg-red-50 border border-red-100 px-3 py-2">
           <p className="text-sm text-red-700">{state.error}</p>
-        </motion.div>
+        </div>
       )}
 
       <motion.button
@@ -224,6 +277,6 @@ export function CampaignForm({ skills, members }: { skills: Skill[]; members: Me
         {pending ? "Launching…" : "Launch campaign"}
         {!pending && <Icon icon="lucide:rocket" width={15} />}
       </motion.button>
-    </motion.form>
+    </form>
   );
 }
