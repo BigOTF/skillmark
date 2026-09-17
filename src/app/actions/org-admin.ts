@@ -22,7 +22,6 @@ export async function selectIndustryTemplate(_prevState: unknown, formData: Form
 
   const supabase = await createClient();
 
-  // 1. Record the choice on the tenant (OA-01).
   const { error: tenantError } = await supabase
     .from("tenants")
     .update({ industry_template_id: templateId })
@@ -30,8 +29,6 @@ export async function selectIndustryTemplate(_prevState: unknown, formData: Form
 
   if (tenantError) return { error: tenantError.message };
 
-  // 2. Seed tenant_skills from the template's skill list, all included by
-  // default — the next screen lets the org admin narrow it down (OA-02).
   const { data: templateSkills, error: templateSkillsError } = await supabase
     .from("industry_template_skills")
     .select("skill_id, weighting")
@@ -102,6 +99,7 @@ export async function inviteTeamMember(_prevState: unknown, formData: FormData) 
 
   const email = String(formData.get("email") ?? "").trim();
   const role = String(formData.get("role") ?? "staff") as "manager" | "staff";
+  const managerId = String(formData.get("managerId") ?? "") || null;
 
   if (!email) return { error: "Email is required." };
 
@@ -120,6 +118,7 @@ export async function inviteTeamMember(_prevState: unknown, formData: FormData) 
     tenant_id: appUser.tenantId,
     email,
     role,
+    manager_id: managerId,
     status: "invited",
   });
 
@@ -127,4 +126,34 @@ export async function inviteTeamMember(_prevState: unknown, formData: FormData) 
 
   revalidatePath("/org-admin/onboarding/invite");
   return { success: `Invited ${email}.` };
+}
+
+// New: lets an org admin fix up a manager assignment after the fact, for
+// people already invited before this field existed, or to reassign anyone.
+export async function assignManager(_prevState: unknown, formData: FormData) {
+  const appUser = await getAppUser();
+  if (!appUser || !appUser.tenantId) return { error: "Not signed in." };
+
+  try {
+    assertRole(appUser, ["org_admin"]);
+  } catch {
+    return { error: "Only org admins can do this." };
+  }
+
+  const userId = String(formData.get("userId") ?? "");
+  const managerId = String(formData.get("managerId") ?? "") || null;
+
+  if (!userId) return { error: "Missing user." };
+
+  const supabase = await createClient();
+  const { error } = await supabase
+    .from("users")
+    .update({ manager_id: managerId })
+    .eq("id", userId)
+    .eq("tenant_id", appUser.tenantId);
+
+  if (error) return { error: error.message };
+
+  revalidatePath("/org-admin");
+  return { success: "Updated." };
 }

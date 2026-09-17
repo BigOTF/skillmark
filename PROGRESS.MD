@@ -133,3 +133,138 @@ cross-tenant analytics, HRIS/LMS/SSO integrations, career path builder).
 - Seed data only has full level descriptions + evidence prompts for one
   skill (Software Engineering) — extend `seed.sql` before Phase 3 needs to
   render a real level ladder for the other two skills.
+
+
+# Phase 3 — Staff self-assessment (UC-01) DONE
+
+## Required first: run the RLS migration
+```
+supabase/004_phase3_rls.sql -> paste into Supabase SQL Editor, run it
+```
+Without this, submitting an assessment with no corroboration required will
+fail silently trying to write to `assessed_levels` — there was no INSERT
+policy on that table before now.
+
+## Files → where they go
+```
+app/actions/assessments.ts                  -> app/actions/
+app/staff/layout.tsx                        -> app/staff/
+app/staff/page.tsx                          -> app/staff/
+app/staff/assessments/[id]/page.tsx         -> app/staff/assessments/[id]/  (note the literal folder name "[id]")
+app/staff/assessments/[id]/form.tsx         -> same folder as above
+```
+
+The `[id]` folder name is intentional Next.js syntax for a dynamic route
+segment — create a folder literally named `[id]` (square brackets and all).
+
+## What this covers
+- SM-01 (self-assessment), SM-02 (visible via status badges — full
+  personal skills profile view is a later, separate screen, not built
+  here).
+- UC-01 steps 1–4, 6–7: opens "My assessments," sees assigned skills with
+  status, picks a level, reviews its description, responds to evidence
+  prompts, saves draft or submits.
+- UC-01 postcondition: if the campaign requires corroboration, status
+  becomes `submitted` and stops there (Phase 4 picks it up). If not, the
+  self-rating becomes the final `assessed_levels` row immediately —
+  status jumps straight to `scored`.
+
+## How level ladder data is fetched
+For a given assessment, the page fetches: every `level` (1–7) for the
+tenant's framework version, any `skill_levels` row narrowing that to this
+specific skill (per-level description), and any `evidence_prompts` tied to
+those skill_levels. Recall from seed.sql: only the **Software Engineering**
+skill has full skill_levels + one evidence prompt per level. Testing
+against the other two seeded skills (Cloud Infrastructure, Collaboration)
+will show the level ladder with generic descriptions but no evidence
+prompts to fill in — that's expected given the current seed data, not a
+bug. Extend `seed.sql` if you want to test evidence prompts on those too.
+
+## Test it
+1. As a staff member with an assigned assessment (from a Phase 2 campaign
+   targeting Software Engineering), go to `/staff`. Confirm it lists the
+   assessment with status "Not started."
+2. Click into it. Confirm all 7 levels show, each with a description.
+3. Pick a level, confirm its evidence prompt appears below.
+4. Type something, click "Save draft." Reload the page — your response
+   and level selection should still be there, status should say "Draft
+   saved" back on `/staff`.
+5. Go back in, submit for real. If the campaign did NOT require
+   corroboration: status should show "Complete" immediately, and a row
+   should appear in Supabase's `assessed_levels` table.
+6. If the campaign DID require corroboration: status should show
+   "Submitted — awaiting review," and no `assessed_levels` row yet — that
+   comes from Phase 4.
+7. Try reopening a submitted/scored assessment — it should show the
+   locked read-only state, not the editable form.
+
+## Known simplifications
+- No file/image attachment for evidence (schema has `attachment_url` on
+  `assessment_evidence` but no upload UI built).
+- SM-02 (full personal skills profile with history/trend) isn't built —
+  this phase only covers the assessment-taking flow itself.
+
+
+# Phase 4 — Manager corroboration (UC-02) DONE
+
+## Required first: run the RLS migration
+```
+supabase/007_phase4_rls.sql -> Supabase SQL Editor
+```
+
+## Files → where they go
+```
+app/actions/org-admin.ts                        -> replaces existing app/actions/org-admin.ts (adds managerId support + assignManager)
+app/org-admin/onboarding/invite/page.tsx         -> replaces existing (now a server component fetching managers)
+app/org-admin/onboarding/invite/form.tsx         -> new file, same folder
+app/actions/corroborations.ts                    -> app/actions/
+app/manager/layout.tsx                           -> app/manager/
+app/manager/page.tsx                             -> app/manager/
+app/manager/corroborations/[id]/page.tsx         -> app/manager/corroborations/[id]/  (literal brackets)
+app/manager/corroborations/[id]/form.tsx         -> same folder as above
+```
+
+## What changed in the invite flow
+Inviting a "staff" role now shows a "Manager" dropdown, populated from
+existing managers in the tenant. This is required — corroboration has
+nowhere to route without a `manager_id` on the staff row. If you already
+invited staff before this existed, use the new `assignManager()` action
+(not yet wired to any UI — call it directly via a quick admin action, or
+ask me to build a small "assign manager" control on the org admin
+dashboard's team table if you need it).
+
+## What this covers
+- UC-02 fully: manager sees a pending corroboration, opens it, reviews the
+  claimed level + submitted evidence, confirms or adjusts with a required
+  justification, submits.
+- SM-06 (manager corroboration), SM-07 (lightweight team roster — full
+  aggregate skill/gap dashboard is Phase 5's job, not built here).
+- On decision: writes a `corroborations` row, then the final
+  `assessed_levels` row (using the confirmed or adjusted level), then
+  flips the assessment to `scored`.
+
+## Test it
+1. As org admin, invite a manager first (so there's someone to assign).
+2. Invite a staff member, assign them to that manager this time.
+3. Launch a campaign with "Require manager corroboration" checked, scoped
+   to include that staff member.
+4. Sign in as the staff member, submit an assessment. Status should show
+   "Submitted — awaiting review" (not "Complete").
+5. Sign in as the manager. `/manager` should show one pending item in the
+   queue, and the staff member listed under "Your team."
+6. Open it. Confirm the claimed level + evidence prompt/response render
+   correctly.
+7. Test "Confirm as claimed" on one, and "Adjust the level" (with a
+   justification) on another test assessment, to exercise both paths.
+8. After either: assessment should disappear from the manager's queue,
+   Table Editor should show a new `corroborations` row and a new
+   `assessed_levels` row with the right final level.
+9. Sign back in as staff — that assessment should now show "Complete."
+
+## Known simplifications
+- SM-07's team dashboard here is a flat roster (name + status) — no
+  aggregate skill/gap view yet, that's genuinely Phase 5 (OA-09) territory.
+- No notification (SM-08/XC-02) fires when a corroboration becomes
+  pending or when results are ready — someone has to just check the page.
+- `assignManager()` exists as an action but has no UI hook yet — flag if
+  you want that built as a quick follow-up.
