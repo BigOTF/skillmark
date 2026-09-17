@@ -3,6 +3,7 @@ import { getAppUser } from "@/lib/auth/get-app-user";
 import { redirect } from "next/navigation";
 import Link from "next/link";
 import { Icon } from "@iconify/react";
+import { MemberStatusActions } from "./MemberStatusActions";
 
 export default async function OrgAdminHome() {
   const appUser = await getAppUser();
@@ -35,13 +36,19 @@ export default async function OrgAdminHome() {
         </div>
         <div className="flex items-center gap-3">
           <Link
+            href="/org-admin/skills"
+            className="inline-flex items-center justify-center gap-2 rounded-md border border-slate-300 px-4 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50 transition-colors"
+          >
+            <Icon icon="lucide:list-checks" width={16} />
+            Skill library
+          </Link>
+          <Link
             href="/org-admin/campaigns"
             className="inline-flex items-center justify-center gap-2 rounded-md border border-slate-300 px-4 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50 transition-colors"
           >
             <Icon icon="lucide:clipboard-list" width={16} />
             View campaigns
           </Link>
-
           <Link
             href="/org-admin/onboarding/invite"
             className="inline-flex items-center justify-center gap-2 rounded-md bg-slate-900 text-white px-4 py-2.5 text-sm font-medium hover:bg-slate-800 transition-colors"
@@ -53,10 +60,11 @@ export default async function OrgAdminHome() {
       </div>
 
       <div className="bg-white border border-slate-200 rounded-lg overflow-hidden">
-        <div className="hidden sm:grid grid-cols-[2fr_1fr_1fr] gap-4 px-5 py-3 bg-slate-50 border-b border-slate-200 text-sm font-medium text-slate-500 uppercase tracking-wide">
+        <div className="hidden sm:grid grid-cols-[2fr_1fr_1fr_120px] gap-4 px-5 py-3 bg-slate-50 border-b border-slate-200 text-sm font-medium text-slate-500 uppercase tracking-wide">
           <span>Person</span>
           <span>Role</span>
           <span>Status</span>
+          <span></span>
         </div>
 
         {!members?.length && (
@@ -69,7 +77,7 @@ export default async function OrgAdminHome() {
           {members?.map((m) => (
             <div
               key={m.id}
-              className="flex flex-col gap-2 sm:grid sm:grid-cols-[2fr_1fr_1fr] sm:items-center px-5 py-4 hover:bg-slate-50/70 transition-colors"
+              className="flex flex-col gap-2 sm:grid sm:grid-cols-[2fr_1fr_1fr_120px] sm:items-center px-5 py-4 hover:bg-slate-50/70 transition-colors"
             >
               <div className="flex items-center gap-3 min-w-0">
                 <div className="shrink-0 h-10 w-10 rounded-full bg-slate-900 text-white text-sm font-medium flex items-center justify-center">
@@ -78,6 +86,9 @@ export default async function OrgAdminHome() {
                 <div className="min-w-0">
                   <p className="text-sm font-medium text-slate-900 truncate">
                     {m.full_name ?? m.email}
+                    {m.id === appUser.id && (
+                      <span className="text-xs text-slate-400 font-normal"> (you)</span>
+                    )}
                   </p>
                   {m.full_name && (
                     <p className="text-xs text-slate-400 truncate">{m.email}</p>
@@ -87,6 +98,11 @@ export default async function OrgAdminHome() {
               <span className="text-sm text-slate-600 capitalize">{m.role}</span>
               <div>
                 <StatusPill status={m.status} />
+              </div>
+              <div className="sm:justify-self-end">
+                {m.id !== appUser.id && (
+                  <MemberStatusActions userId={m.id} status={m.status} />
+                )}
               </div>
             </div>
           ))}
@@ -109,7 +125,7 @@ function StatusPill({ status }: { status: string }) {
   const styles: Record<string, { pill: string; dot: string }> = {
     active: { pill: "bg-emerald-50 text-emerald-700", dot: "bg-emerald-500" },
     invited: { pill: "bg-amber-50 text-amber-700", dot: "bg-amber-500" },
-    deactivated: { pill: "bg-slate-100 text-slate-500", dot: "bg-slate-400" },
+    deactivated: { pill: "bg-red-50 text-red-700", dot: "bg-red-500" },
   };
   const style = styles[status] ?? { pill: "bg-slate-100 text-slate-600", dot: "bg-slate-400" };
 
@@ -117,7 +133,6 @@ function StatusPill({ status }: { status: string }) {
     <span
       className={`inline-flex items-center gap-1.5 w-fit text-xs font-medium px-3 py-1.5 rounded-full capitalize ${style.pill}`}
     >
-      <span className={`h-1.5 w-1.5 rounded-full ${style.dot}`} />
       {status}
     </span>
   );

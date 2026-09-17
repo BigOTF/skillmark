@@ -2,6 +2,7 @@ import { getAppUser } from "@/lib/auth/get-app-user";
 import { canAccessPath, defaultPathForRole } from "@/lib/auth/rbac";
 import { redirect } from "next/navigation";
 import Link from "next/link";
+import { TenantSuspendedNotice } from "@/components/tenant-suspended-notice";
 
 export default async function StaffLayout({
   children,
@@ -10,8 +11,12 @@ export default async function StaffLayout({
 }) {
   const user = await getAppUser();
 
-  if (!user) redirect("/login");
+ if (!user) redirect("/login");
   if (!canAccessPath(user.role, "/staff")) redirect(defaultPathForRole(user.role));
+
+  if (user.tenantStatus && user.tenantStatus !== "active") {
+    return <TenantSuspendedNotice status={user.tenantStatus} />;
+  }
 
   return (
     <div className="min-h-screen bg-slate-50">

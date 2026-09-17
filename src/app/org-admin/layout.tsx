@@ -1,6 +1,7 @@
 import { getAppUser } from "@/lib/auth/get-app-user";
 import { canAccessPath, defaultPathForRole } from "@/lib/auth/rbac";
 import { redirect } from "next/navigation";
+import { TenantSuspendedNotice } from "@/components/tenant-suspended-notice";
 import Link from "next/link";
 
 export default async function OrgAdminLayout({
@@ -12,6 +13,10 @@ export default async function OrgAdminLayout({
 
   if (!user) redirect("/login");
   if (!canAccessPath(user.role, "/org-admin")) redirect(defaultPathForRole(user.role));
+
+  if (user.tenantStatus && user.tenantStatus !== "active") {
+    return <TenantSuspendedNotice status={user.tenantStatus} />;
+  }
 
   return (
     <div className="min-h-screen bg-slate-50">

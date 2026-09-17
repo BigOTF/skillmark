@@ -270,7 +270,7 @@ dashboard's team table if you need it).
   you want that built as a quick follow-up.
 
 
-# Phase 5 — Role profiles, gap analysis, framework authoring
+# Phase 5 — Role profiles, gap analysis, framework authoring DONE
 
 No new RLS migration needed this time — `role_profiles`,
 `role_profile_skills`, `skills`, and `skill_categories` already had
@@ -329,9 +329,63 @@ app/platform-admin/framework/form.tsx           -> same folder as above
 4. As platform admin, go to `/platform-admin/framework`. Add a test skill,
    confirm it appears in the list below the form.
 
+# Three fixes: skill visibility, tenant suspension, team deactivation
 
-Thoughts
-after addin a skill it doesn't appear in the role profiles or anywhere else
-what happens when the plaform admin suspends or archive a tenate
-org admin cant delete team members
-are we done with everything according to the task scope given
+## Files → where they go
+```
+app/actions/skill-library.ts              -> app/actions/
+app/org-admin/skills/page.tsx             -> app/org-admin/skills/  (new)
+app/org-admin/skills/form.tsx             -> same folder as above
+lib/auth/rbac.ts                          -> replaces existing (adds TenantStatus type)
+lib/auth/get-app-user.ts                  -> replaces existing (fetches tenant status)
+components/tenant-suspended-notice.tsx    -> components/  (new)
+app/org-admin/layout.tsx                  -> replaces existing
+app/manager/layout.tsx                    -> replaces existing
+app/staff/layout.tsx                      -> replaces existing
+app/actions/team-members.ts               -> app/actions/  (new)
+app/actions/auth.ts                       -> replaces existing (blocks deactivated sign-ins)
+app/org-admin/MemberStatusActions.tsx     -> app/org-admin/  (new)
+app/org-admin/page.tsx                    -> replaces existing (adds status controls + skill library link)
+```
+
+## Fix 1: new skills weren't reaching any tenant
+The onboarding skill library screen only ever showed skills that were
+already in `tenant_skills` (seeded when the industry template was picked).
+A skill added later via `/platform-admin/framework` had nowhere to
+surface. The new `/org-admin/skills` page instead starts from *every*
+skill in the framework and shows which ones are/aren't adopted — so newly
+added skills now show up (unchecked) for the org admin to opt into.
+Linked from the dashboard as "Skill library."
+
+## Fix 2: suspending/archiving a tenant didn't block anything
+`getAppUser()` now also fetches the tenant's status. Every non-platform-admin
+layout (org-admin, manager, staff) checks it and shows a blocking
+"Account suspended/archived" screen instead of rendering the portal, if
+status isn't `active`. Platform admin is unaffected (they have no tenant).
+
+## Fix 3: no way to remove a team member
+Per the BRD's own user-lifecycle design, this is **deactivate**, not
+delete — historical assessment data must survive someone leaving. Added
+`setMemberStatus()`, a status pill + button on the dashboard's team table,
+and a matching check in `signIn()` so a deactivated account can't log back
+in even if they still know their password.
+
+## Test it
+1. Go to `/org-admin/skills` — should list every framework skill,
+   including any you added via `/platform-admin/framework` earlier
+   (unchecked, since it was never adopted). Check it, save, confirm it now
+   appears when building a role profile or campaign.
+2. As platform admin, suspend a test tenant. Sign in as that tenant's org
+   admin — should see the "Account suspended" screen instead of the
+   dashboard. Reactivate it, confirm access returns.
+3. On the org admin dashboard, deactivate a test staff member. Try
+   signing in as them — should be rejected with "This account has been
+   deactivated." Reactivate, confirm they can sign in again.
+
+## Still not covered (real limitation, not just deferred)
+Deactivating someone here only blocks them at the app's own sign-in check
+— their underlying Supabase Auth account still technically exists and
+could still be used to call Supabase directly if someone had the anon key
+and knew how. A fully robust version would also call Supabase's admin
+"ban user" API. Flagging this honestly rather than leaving it implied as
+solved — reasonable to accept for a v1/deadline scope, worth knowing about.

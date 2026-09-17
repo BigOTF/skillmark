@@ -17,12 +17,17 @@ export async function signIn(_prevState: unknown, formData: FormData) {
 
   const { data: profile } = await supabase
     .from("users")
-    .select("role")
+    .select("role, status")
     .eq("id", data.user.id)
     .single();
 
   if (!profile) {
     return { error: "Your account isn't fully set up yet. Contact your admin." };
+  }
+
+  if (profile.status === "deactivated") {
+    await supabase.auth.signOut();
+    return { error: "This account has been deactivated. Contact your admin." };
   }
 
   redirect(defaultPathForRole(profile.role));
